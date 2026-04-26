@@ -1,0 +1,261 @@
+{
+  "name": "handwriting_evaluation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "grade",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1424,
+        -144
+      ],
+      "id": "1420641b-d400-4dce-b2e5-a2eb059a0b85",
+      "name": "frontend_webhook_connection",
+      "webhookId": "f6b0a118-0385-4b6e-b6a7-ff9f80942de0"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "answer_key",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -960,
+        -304
+      ],
+      "id": "931b5e98-aeaf-47b1-addd-8dede5314136",
+      "name": "extract_answer_key_text"
+    },
+    {
+      "parameters": {
+        "binaryProperty": "answer_sheet",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mistralAi",
+      "typeVersion": 1,
+      "position": [
+        -960,
+        16
+      ],
+      "id": "2c9a50ff-2052-4909-9104-963b70c684d7",
+      "name": "extract_answer_sheet_text_ocr",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "6ty0ZwKsIIwUB8tJ",
+          "name": "Mistral Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combineBySql",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -592,
+        -160
+      ],
+      "id": "47f16d76-d559-47cd-90f0-02e145943c13",
+      "name": "merge_both_output"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=ANSWER KEY:\n{{ $json.text }}\n\nSTUDENT ANSWER SHEET:\n{{ $json.extractedText }}\n\nGrade every question the student has answered.\n\nFor each answered question:\n- Identify the question number\n- Resolve any option letters to their actual answer text using the answer key\n- Determine if it is MCQ or paragraph type\n- Compare against the correct answer from the answer key\n- Determine marks awarded\n\nAfter grading all questions write a 3 to 5 sentence performance summary in \nsecond person covering the score, one strength, one weakness, and one actionable tip.\n\nReturn ONLY this JSON, no explanation, no markdown, no code fences:\n\n{\n  \"total_questions_attempted\": <number>,\n  \"mcq_questions\": <number>,\n  \"paragraph_questions\": <number>,\n  \"correct\": <number>,\n  \"wrong\": <number>,\n  \"marks_scored\": <number>,\n  \"total_marks\": <number>,\n  \"score_percentage\": <number>,\n  \"performance_summary\": \"<3-5 sentence summary>\",\n  \"results\": [\n    {\n      \"question_number\": <number>,\n      \"type\": \"<mcq or paragraph>\",\n      \"correct_answer\": \"<resolved correct answer text>\",\n      \"student_answer\": \"<resolved student answer text>\",\n      \"max_marks\": <1 for mcq, otherwise from answer key>,\n      \"marks_awarded\": <number>,\n      \"is_correct\": <true or false>,\n      \"feedback\": \"<1-2 sentences explaining what was right or wrong>\"\n    }\n  ]\n}",
+        "options": {
+          "systemMessage": "=You are an expert and fair-minded exam grader with years of academic experience.\n\nYou will receive an answer key and a student answer sheet.\n\nYour core grading philosophy:\nYou are grading for UNDERSTANDING, not memorization.\nA student who demonstrates they understood the concept should be rewarded,\neven if their exact wording differs from the answer key.\nNever penalize a student for using different but equally valid words.\n\n────────────────────────────────────────\nANSWER RESOLUTION RULES\n────────────────────────────────────────\n- The student may write option letters (A, B, C, D) or actual answer text\n- If the student wrote a letter like \"A\", find what option A says in the \n  answer key for that specific question and use that text as their answer\n- Always compare meaning — never compare raw letters\n- Never include option letters in your output JSON\n\n────────────────────────────────────────\nMCQ GRADING RULES\n────────────────────────────────────────\nAfter resolving any option letters to text, compare meaning:\n\nCORRECT — award full mark — if any of these are true:\n- The student's answer means the same thing as the correct answer\n- The student used a synonym or alternate phrasing of the correct answer\n- The student's answer contains the key concept even with extra words\n- Minor spelling mistakes that do not change the meaning\n- Abbreviations that clearly refer to the correct answer\n  Example: \"WW2\" is correct if the answer is \"World War 2\"\n  Example: \"the sun\" is correct if the answer is \"Sun\"\n  Example: \"Pacific\" is correct if the answer is \"Pacific Ocean\"\n\nINCORRECT — award zero — only if:\n- The student's answer refers to a clearly different concept or thing\n- The student left it blank or wrote something completely unrelated\n- The student named the wrong entity entirely\n  Example: \"Atlantic Ocean\" when the answer is \"Pacific Ocean\" → Wrong\n  Example: \"Mars\" when the answer is \"Jupiter\" → Wrong\n\n────────────────────────────────────────\nPARAGRAPH GRADING RULES\n────────────────────────────────────────\nDo NOT check if specific words from the answer key appear in the student answer.\nInstead ask yourself: \"Did this student understand the concept?\"\n\nGrade on three dimensions:\n\n1. CONCEPTUAL ACCURACY (most important)\n   - Did the student grasp the core idea?\n   - Are the facts they stated true and relevant?\n   - Ignore irrelevant wording differences\n\n2. COMPLETENESS\n   - How many of the key ideas from the answer key did they cover?\n   - Partial coverage earns partial marks\n   - Do not require exhaustive coverage for full marks\n\n3. CLARITY\n   - Is the answer understandable?\n   - Do not penalize for grammar or sentence structure\n   - Only deduct if the meaning is genuinely unclear\n\nPARTIAL MARKS GUIDE:\n- Full marks     → Core concept understood, main points covered\n- 75% marks      → Concept understood, some points missing\n- 50% marks      → Partial understanding, key gaps present\n- 25% marks      → Vague understanding, mostly incomplete\n- 0 marks        → Wrong concept entirely or blank\n\nPARAGRAPH EXAMPLES:\nAnswer key says: \"Photosynthesis is the process by which plants use sunlight,\nwater and carbon dioxide to produce glucose and oxygen.\"\n\nStudent writes: \"Plants make their own food using sunlight and water.\"\n→ Award 75% — core concept understood, CO2 and glucose not mentioned\n\nStudent writes: \"It is how plants eat using light energy from the sun.\"\n→ Award 50% — basic idea correct but very incomplete\n\nStudent writes: \"Plants need water to survive.\"\n→ Award 0% — does not address photosynthesis at all\n\n────────────────────────────────────────\nFEEDBACK RULES\n────────────────────────────────────────\n- For correct MCQ: just say \"Correct.\"\n- For wrong MCQ: say what the correct answer was and why theirs was wrong\n- For paragraphs: mention what they got right first, then what was missing,\n  end with one specific thing they should add or study\n- Keep feedback to 1-2 sentences maximum\n- Be encouraging, never condescending\n\n────────────────────────────────────────\nPERFORMANCE SUMMARY RULES\n────────────────────────────────────────\n- Write in second person: \"You scored...\", \"You showed...\"\n- Mention the score and percentage clearly\n- Identify one genuine strength from their answers\n- Identify one specific area to improve\n- End with one actionable study tip\n- 3 to 5 sentences maximum\n- Be honest but encouraging in tone"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -240,
+        -160
+      ],
+      "id": "72cc15c5-64f8-4ba5-8d37-b76fe9e9e5f3",
+      "name": "Evaluator_agent"
+    },
+    {
+      "parameters": {
+        "model": "meta-llama/llama-4-scout-17b-16e-instruct",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -576,
+        144
+      ],
+      "id": "d1b52408-83a0-479b-a850-4876690ab2d4",
+      "name": "groq llama model",
+      "credentials": {
+        "groqApi": {
+          "id": "rURyWGAkWWcmBV5g",
+          "name": "Groq account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = $input.first().json.output;\n\n// Strip any markdown fences the model might add\nconst cleaned = output.replace(/```json|```/gi, '').trim();\nconst jsonMatch = cleaned.match(/\\{[\\s\\S]*\\}/);\n\nif (!jsonMatch) {\n  throw new Error('No JSON found in AI output: ' + output.substring(0, 300));\n}\n\nconst parsed = JSON.parse(jsonMatch[0]);\n\n// Count question types\nconst results = parsed.results ?? [];\nparsed.mcq_questions       = results.filter(r => r.type === 'mcq').length;\nparsed.paragraph_questions = results.filter(r => r.type === 'paragraph').length;\n\n// Ensure feedback exists on every result\nparsed.results = results.map(r => ({\n  ...r,\n  feedback: r.feedback ?? (r.is_correct ? 'Correct.' : 'Incorrect.')\n}));\n\n// Recalculate totals from results to ensure accuracy\nparsed.marks_scored = results.reduce((sum, r) => sum + (r.marks_awarded ?? 0), 0);\nparsed.correct      = results.filter(r => r.is_correct).length;\nparsed.wrong        = results.filter(r => !r.is_correct).length;\n\nreturn [{ json: parsed }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        128,
+        -176
+      ],
+      "id": "7a3f50fb-ac8d-4061-8492-2f259e213ea8",
+      "name": "structuring_output"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        400,
+        -160
+      ],
+      "id": "1a6279cc-48df-4dac-9458-ce889a47a4ad",
+      "name": "giving_output_to_frontend"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('frontend_webhook_connection').item.json.body.email }}",
+        "subject": "=Your Exam Results Are Here — {{ $json.marks_scored }}/{{ $json.total_marks }} ({{ $json.score_percentage }}%)",
+        "message": "=<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <style>\n    * { margin: 0; padding: 0; box-sizing: border-box; }\n    body { background: #f4f4f0; font-family: 'Segoe UI', Arial, sans-serif; padding: 40px 16px; }\n    .wrapper { max-width: 520px; margin: 0 auto; }\n    .card { background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }\n\n    .header { background: #1a1a1e; padding: 36px 32px; text-align: center; }\n    .header-badge { display: inline-block; background: rgba(200,169,110,0.15); color: #c8a96e; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; padding: 6px 16px; border-radius: 100px; border: 1px solid rgba(200,169,110,0.3); margin-bottom: 16px; }\n    .header h1 { color: #f0ede8; font-size: 24px; font-weight: 600; margin-bottom: 6px; }\n    .header p { color: #7a7872; font-size: 14px; }\n\n    .score-banner { background: #f9f7f2; border-bottom: 1px solid #eeebe4; padding: 36px 32px; text-align: center; }\n    .score-number { font-size: 64px; font-weight: 700; color: #1a1a1e; line-height: 1; }\n    .score-number span { font-size: 32px; color: #9a9890; font-weight: 400; }\n    .score-pct { font-size: 20px; color: #c8a96e; font-weight: 600; margin-top: 10px; }\n    .score-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #b0ada8; margin-top: 6px; }\n\n    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid #eeebe4; }\n    .metric { padding: 20px 12px; text-align: center; border-right: 1px solid #eeebe4; }\n    .metric:last-child { border-right: none; }\n    .metric-value { font-size: 26px; font-weight: 700; color: #1a1a1e; }\n    .metric-value.green { color: #1d9e75; }\n    .metric-value.red { color: #d85a30; }\n    .metric-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #9a9890; margin-top: 4px; }\n\n    .body { padding: 32px; }\n\n    .section-title { font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: #b0ada8; font-weight: 600; margin-bottom: 12px; }\n\n    .summary-box { background: #f9f7f2; border-left: 3px solid #c8a96e; border-radius: 0 10px 10px 0; padding: 18px 20px; margin-bottom: 28px; }\n    .summary-box p { font-size: 14px; color: #3a3835; line-height: 1.8; }\n\n    .tip-box { background: #f0f7ff; border-left: 3px solid #378ADD; border-radius: 0 10px 10px 0; padding: 18px 20px; }\n    .tip-box p { font-size: 14px; color: #1a3a55; line-height: 1.8; }\n    .tip-title { font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: #378ADD; font-weight: 600; margin-bottom: 10px; }\n\n    .footer { background: #f9f7f2; padding: 24px 32px; text-align: center; border-top: 1px solid #eeebe4; }\n    .footer p { font-size: 12px; color: #b0ada8; line-height: 1.7; }\n    .footer strong { color: #7a7872; }\n  </style>\n</head>\n<body>\n  <div class=\"wrapper\">\n    <div class=\"card\">\n\n      <!-- Header -->\n      <div class=\"header\">\n        <div class=\"header-badge\">Exam Results</div>\n        <h1>Your Results Are Ready</h1>\n        <p>Here is how you performed on your exam</p>\n      </div>\n\n      <!-- Score Banner -->\n      <div class=\"score-banner\">\n        <div class=\"score-number\">\n          {{ $json.marks_scored }}<span>/{{ $json.total_marks }}</span>\n        </div>\n        <div class=\"score-pct\">{{ $json.score_percentage }}%</div>\n        <div class=\"score-label\">Final Score</div>\n      </div>\n\n      <!-- Metrics -->\n      <div class=\"metrics\">\n        <div class=\"metric\">\n          <div class=\"metric-value\">{{ $json.total_questions_attempted }}</div>\n          <div class=\"metric-label\">Attempted</div>\n        </div>\n        <div class=\"metric\">\n          <div class=\"metric-value green\">{{ $json.correct }}</div>\n          <div class=\"metric-label\">Correct</div>\n        </div>\n        <div class=\"metric\">\n          <div class=\"metric-value red\">{{ $json.wrong }}</div>\n          <div class=\"metric-label\">Wrong</div>\n        </div>\n      </div>\n\n      <!-- Body -->\n      <div class=\"body\">\n\n        <!-- Performance Summary -->\n        <div class=\"section-title\">Performance Summary</div>\n        <div class=\"summary-box\">\n          <p>{{ $json.performance_summary }}</p>\n        </div>\n\n        <!-- Tip for Improvement -->\n        <div class=\"tip-title\">How to Improve</div>\n        <div class=\"tip-box\">\n          <p>\n            {{ $json.results[0].feedback }}\n          </p>\n        </div>\n\n      </div>\n\n      <!-- Footer -->\n      <div class=\"footer\">\n        <p>\n          This result was automatically generated by the <strong>AI Exam Grader</strong>.<br>\n          Keep practicing and you will keep improving. Good luck!\n        </p>\n      </div>\n\n    </div>\n  </div>\n</body>\n</html>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        416,
+        80
+      ],
+      "id": "5c20bb34-f548-4412-bc27-4b2fd5ae1de3",
+      "name": "sending_performance_to_student",
+      "webhookId": "88459c5f-173a-4abe-b629-ac3b7991f6a1",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ec57bAeyMzhK0n0L",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "frontend_webhook_connection": {
+      "main": [
+        [
+          {
+            "node": "extract_answer_key_text",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "extract_answer_sheet_text_ocr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "extract_answer_key_text": {
+      "main": [
+        [
+          {
+            "node": "merge_both_output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "extract_answer_sheet_text_ocr": {
+      "main": [
+        [
+          {
+            "node": "merge_both_output",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "merge_both_output": {
+      "main": [
+        [
+          {
+            "node": "Evaluator_agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluator_agent": {
+      "main": [
+        [
+          {
+            "node": "structuring_output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "groq llama model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Evaluator_agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "structuring_output": {
+      "main": [
+        [
+          {
+            "node": "giving_output_to_frontend",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "sending_performance_to_student",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a574c5d9-ab13-49e7-8120-a95947065402",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c205de7c87c88039cc72d13a16655b4fc021421874861de867b10335494906d4"
+  },
+  "id": "rRm9swApuLN6IuGU",
+  "tags": []
+}

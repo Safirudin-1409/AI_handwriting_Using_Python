@@ -1,0 +1,8 @@
+{
+  "id": "06861961",
+  "title": "machine learning",
+  "subject": "",
+  "total_marks": 0.0,
+  "questions": [],
+  "raw_text": "Question: Explain the concept of Machine Learning\nand how it is used in real-world applications.\nAnswer (Correct):\nMachine Learning is a subset of artificial intelligence that enables computers to learn patterns from\ndata and make decisions or predictions without being explicitly programmed. It uses algorithms\nsuch as linear regression, decision trees, and neural networks to analyze data and improve\nperformance over time. In real-world applications, machine learning is widely used in\nrecommendation systems like Netflix, fraud detection in banking, self-driving cars, and medical\ndiagnosis, where models learn from historical data to provide accurate predictions and automate\ncomplex tasks."
+}

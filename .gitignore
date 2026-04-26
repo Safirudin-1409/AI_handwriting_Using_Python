@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.env
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Uploads and results
+uploads/
+results/
+
+# IDE
+.vscode/
+.idea/
